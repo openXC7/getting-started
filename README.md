@@ -197,7 +197,7 @@ Add `mydesign.v` and `mydesign.xdc` in the same directory, then `make`.
 
 - Issues: [openXC7/nextpnr-xilinx](https://github.com/openXC7/nextpnr-xilinx/issues),
   [openXC7/demo-projects](https://github.com/openXC7/demo-projects/issues)
-- Chat: the [nextpnr-xilinx GitHub discussions](https://github.com/openXC7/nextpnr-xilinx/discussions) and the openXC7 matrix channels
+- Chat: the [openXC7 Matrix room](https://matrix.to/#/#openxc7:matrix.org)
 - More documentation: `nextpnr-xilinx/docs` in the source tree
 
 ## 6. Troubleshooting
