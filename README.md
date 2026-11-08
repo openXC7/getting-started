@@ -4,8 +4,10 @@ This guide takes you from zero to a running design on a Xilinx Series 7
 development board using only open-source tools. No Vivado, no licenses:
 
 - [Yosys](https://github.com/YosysHQ/yosys) — RTL synthesis (`synth_xilinx`)
-- [nextpnr-xilinx](https://github.com/openXC7/nextpnr-xilinx) — place and route
-- [prjxray](https://github.com/openXC7/prjxray) + [prjxray-db](https://github.com/openXC7/prjxray-db) — bitstream generation (`fasm2frames`, `xc7frames2bit`)
+- [nextpnr](https://github.com/openXC7/nextpnr) — place and route
+- [fpga-as](https://github.com/lromor/fpga-assembler) — FASM to bitstream, one
+  process where `fasm2frames` + `xc7frames2bit` needed two
+- [prjxray-db](https://github.com/openXC7/prjxray-db) — the bitstream database the assembler reads
 - [openFPGALoader](https://github.com/trabucayre/openFPGALoader) — programming the board over JTAG
 
 Supported device families: Spartan-7, Artix-7, Kintex-7 and Zynq-7.
@@ -88,8 +90,13 @@ cd toolchain-installer
 source /opt/openxc7/export.sh   # adds tools to PATH etc.
 ```
 
-Building from source takes a while (yosys, nextpnr-xilinx, prjxray and the
-database), but it works on any Linux without Nix.
+Building from source takes a while (yosys, nextpnr, fpga-as and the database),
+but it works on any Linux without Nix.
+
+The Makefiles build with the openXC7/nextpnr engine. If you already have a
+prefix from an older checkout, rerun the builder from an up-to-date clone
+(`git pull`): a prefix built by the archived nextpnr-xilinx 0.9.x line has
+neither the `xilinx_gen.py` database generator nor `fpga-as`.
 
 ## 3. Your first design: blinky
 
@@ -114,8 +121,12 @@ bitstream assembly. When it finishes you have:
 | --------------- | ------------------------------------------- |
 | `blinky.json`   | Synthesized netlist                         |
 | `blinky.fasm`   | Placed and routed design (FASM format)      |
-| `blinky.frames` | Converted configuration frames              |
 | `blinky.bit`    | Final bitstream, ready to program           |
+
+`fpga-as` assembles the bitstream in one step directly from the FASM. It
+replaced the `fasm2frames` + `xc7frames2bit` pair, assembles the same
+configuration for every design in [demo-projects](https://github.com/openXC7/demo-projects),
+and is 8x to 112x faster on them.
 
 Program the FPGA:
 
@@ -155,17 +166,18 @@ The shared `openXC7.mk` defines the build rules:
 
 1. `yosys -p "synth_xilinx ..."` — synthesize to a JSON netlist
 2. `nextpnr-xilinx --chipdb ... --xdc ... --json ... --fasm ...` — place & route
-3. `fasm2frames --part ... --db-root ...` — convert FASM to configuration frames
-4. `xc7frames2bit ...` — assemble the bitstream
+3. `fpga-as --prjxray_db_path ... --part ...` — assemble the bitstream
 
 Environment variables the Makefiles use (exported automatically by the Nix
 shell, or set them yourself when building from source):
 
-- `NEXTPNR_XILINX_DIR`, `NEXTPNR_XILINX_PYTHON_DIR` — nextpnr-xilinx location
+- `NEXTPNR_XILINX_DIR` — the openXC7/nextpnr installation; its chip database
+  generator is under `share/nextpnr`
 - `PRJXRAY_DB_DIR` — prjxray database
 - `<FAMILY>_CHIPDB` — chip database directory, e.g. `ARTIX7_CHIPDB` for artix7.
-  Point it at `demo-projects/chipdb/`; prebuilt chip databases are committed
-  there, so you normally never need to regenerate one.
+  If unset, `openXC7.mk` generates the database on first use, which takes
+  minutes to hours; CI and the Nix chipdb derivation provide prebuilt `.bin`
+  files, and this variable points at their directory.
 
 ## 4. Next steps
 
@@ -195,22 +207,26 @@ Add `mydesign.v` and `mydesign.xdc` in the same directory, then `make`.
 
 ## 5. Where to get help
 
-- Issues: [openXC7/nextpnr-xilinx](https://github.com/openXC7/nextpnr-xilinx/issues),
+- Issues: [openXC7/nextpnr](https://github.com/openXC7/nextpnr/issues),
   [openXC7/demo-projects](https://github.com/openXC7/demo-projects/issues)
 - Chat: the [openXC7 Matrix room](https://matrix.to/#/#openxc7:matrix.org)
-- More documentation: `nextpnr-xilinx/docs` in the source tree
+- More documentation: `nextpnr/docs` in the source tree
 
 ## 6. Troubleshooting
 
-**`make` reports missing `nextpnr-xilinx`, `fasm2frames` or `xc7frames2bit`**
+**`make` reports missing `nextpnr-xilinx` or `fpga-as`**
 You are not in the toolchain environment. Enter it (`nix develop
 github:openXC7/toolchain-nix`), shadow the container, or source
-`/opt/openxc7/export.sh` if you built from source.
+`/opt/openxc7/export.sh` if you built from source. `toolchain-installer`
+release 1.0.0 predates `fpga-as`; rebuild the prefix from the current main
+branch.
 
-**`make` wants to rebuild a chip database and fails on `bbaexport`**
-The `<FAMILY>_CHIPDB` directory must contain a prebuilt device `.bin`. Use the
-committed one in `demo-projects/chipdb/` and export the matching variable,
-e.g. `export ARTIX7_CHIPDB=/path/to/demo-projects/chipdb`.
+**`make` wants to rebuild a chip database and fails on `xilinx_gen.py`**
+`openXC7.mk` runs the openXC7/nextpnr engine's generator from
+`$NEXTPNR_XILINX_DIR/share/nextpnr/himbaechel/uarch/xilinx/gen/`. A prefix
+installed by the archived nextpnr-xilinx 0.9.x line has no such file. Rerun
+`toolchain-sources-builder.sh` from an up-to-date `toolchain-installer`
+checkout, or enter the Nix shell.
 
 **`make program` cannot find the cable**
 Check the board is connected and visible:
