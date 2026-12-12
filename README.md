@@ -16,7 +16,7 @@ board/design combinations pass on the current toolchain.
 
 ## 1. Prerequisites
 
-- Linux (or macOS x86; Windows users should use the container option)
+- Linux or macOS (Apple Silicon works with the Apio option below; Windows users should use the container option)
 - `git`
 - A Series 7 development board and its USB cable (JTAG, usually FTDI-based)
 - ~10 GB of free disk space
@@ -72,7 +72,7 @@ The simplest pip-installable option:
 
 ```sh
 pip install apio
-apio install system
+apio packages install
 ```
 
 See the [Apio documentation](https://github.com/FPGAwars/apio) for supported
