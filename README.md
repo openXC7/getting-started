@@ -228,6 +228,36 @@ installed by the archived nextpnr-xilinx 0.9.x line has no such file. Rerun
 `toolchain-sources-builder.sh` from an up-to-date `toolchain-installer`
 checkout, or enter the Nix shell.
 
+**`make` fails with an openXC7/distribution release package**
+The Makefiles expect the Nix shell, the container or a `toolchain-installer`
+prefix. Current release packages from
+[openXC7/distribution](https://github.com/openXC7/distribution) (checked with
+`2026-11-27` on macOS arm64) differ in three ways:
+
+- Their `nextpnr-xilinx` is the engine itself. It takes the part in
+  `--device` and the XDC and FASM as `-o xdc=` and `-o fasm=`, and stops with
+  `unrecognised option '--xdc'`. The Nix shell installs a small wrapper under
+  the same name that translates the `openXC7.mk` flags.
+- The chip databases are prebuilt in `share/nextpnr/himbaechel/xilinx/`, one
+  `chipdb-<die>.bin` per die, and `nextpnr-xilinx` finds the right one from
+  `--device`. There is no `xilinx_gen.py`, so `make` stops while trying to
+  build the per-part `.bin` file `openXC7.mk` looks for.
+- There is no `fpga-as`. The package has `fasm2frames` and `xc7frames2bit`.
+
+To run `make` as written, use the Nix shell or the container. With a
+release package, run the steps from the distribution
+[README](https://github.com/openXC7/distribution#use) by hand. For
+`blinky-digilent-arty`, with `OXC` set to the package directory:
+
+```sh
+yosys -p "synth_xilinx -flatten -abc9 -arch xc7 -top blinky; write_json blinky.json" blinky.v
+nextpnr-xilinx --device xc7a35tcsg324-1 -o xdc=blinky.xdc -o fasm=blinky.fasm --json blinky.json
+DB=$OXC/share/nextpnr/external/prjxray-db/artix7
+fasm2frames --part xc7a35tcsg324-1 --db-root $DB blinky.fasm > blinky.frames
+xc7frames2bit --part_file $DB/xc7a35tcsg324-1/part.yaml --part_name xc7a35tcsg324-1 \
+  --frm_file blinky.frames --output_file blinky.bit
+```
+
 **`make program` cannot find the cable**
 Check the board is connected and visible:
 
